@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-auth-compat.js"></script>
+
+<script src="https://www.gstatic.com/firebasejs/ui/6.0.1/firebase-ui-auth.js"></script>
+<link type="text/css" rel="stylesheet" href="https://www.gstatic.com/firebasejs/ui/6.0.1/firebase-ui-auth.css" />
+    <style>
+        body {
+            
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #1a1a2e; margin: 0; display: flex;
+            justify-content: center; align-items: center; height: 100vh; color: white;
+        }
+
+        /* إشعار الرمز العلوي */
+        .toast {
+            position: fixed; top: -100px; left: 50%; transform: translateX(-50%);
+            background: #ff9800; color: white; padding: 15px 30px;
+            border-radius: 10px; box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            transition: 0.5s; z-index: 10000; font-weight: bold;
+        }
+        .toast.show { top: 20px; }
+
+        .hachi-top-nav { position: absolute; top: 20px; right: 20px; display: flex; gap: 15px; }
+        
+        .btn-login, .btn-signup, .btn-user {
+            padding: 10px 25px; border-radius: 30px; border: 2px solid #4e448d;
+            font-weight: bold; cursor: pointer; transition: 0.3s;
+        }
+        .btn-login { background: white; color: #4e448d; }
+        .btn-signup { background: #4e448d; color: white; }
+        .btn-user { background: #28a745; color: white; border-color: #28a745; display: none; }
+
+        .modal {
+            display: none; position: fixed; z-index: 100; left: 0; top: 0;
+            width: 100%; height: 100%; background: rgba(0,0,0,0.8); backdrop-filter: blur(5px);
+        }
+        .modal-content {
+            background: white; margin: 10% auto; padding: 30px; border-radius: 20px;
+            width: 320px; text-align: center; position: relative; color: #333;
+        }
+
+        .close { position: absolute; left: 20px; top: 10px; font-size: 28px; cursor: pointer; color: #999; }
+
+        input {
+            width: 100%; padding: 12px; margin: 10px 0; border: 1px solid #ddd;
+            border-radius: 10px; box-sizing: border-box; font-size: 16px;
+        }
+
+        .action-btn {
+            width: 100%; background: #4e448d; color: white; border: none;
+            padding: 12px; border-radius: 10px; font-weight: bold; cursor: pointer; margin-top: 10px;
+        }
+
+        .code-inputs { display: flex; justify-content: center; gap: 10px; margin: 20px 0; }
+        .code-inputs input { width: 45px; height: 55px; text-align: center; font-size: 24px; border: 2px solid #ddd; border-radius: 10px; }
+    </style>
+</head>
+<body>
+    <div id="firebaseui-auth-container"></div>
+<script>
+  // إعدادات Firebase الخاصة بك
+  const firebaseConfig = {
+    apiKey: "AIzaSyCU7SFXyQeYpqBZy55cva14Dqe_iYL7uHA",
+    authDomain: "hachi-math-club-log-in.firebaseapp.com",
+    projectId: "hachi-math-club-log-in",
+    storageBucket: "hachi-math-club-log-in.firebasestorage.app",
+    messagingSenderId: "180971310882",
+    appId: "1:180971310882:web:a70c2559f26b8fdbf51f7b"
+  };
+
+  // تشغيل Firebase
+  firebase.initializeApp(firebaseConfig);
+
+  // إعداد واجهة المستخدم
+  var ui = new firebaseui.auth.AuthUI(firebase.auth());
+
+  ui.start('#firebaseui-auth-container', {
+    signInOptions: [
+      firebase.auth.EmailAuthProvider.PROVIDER_ID,
+      firebase.auth.GoogleAuthProvider.PROVIDER_ID,
+      firebase.auth.PhoneAuthProvider.PROVIDER_ID // يتطلب تفعيله في Firebase Console
+    ],
+    signInSuccessUrl: 'https://hachimathclub.blogspot.com', // الرابط الذي يفتح بعد النجاح
+    signInFlow: 'popup'
+  });
+</script>
+
+    <div id="toast" class="toast">رمز الأمان الجديد: <span id="generatedCode"></span></div>
+
+    <div class="hachi-top-nav">
+        <button id="navLogin" class="btn-login" onclick="openAuth('login')">Log in</button>
+        <button id="navSignup" class="btn-signup" onclick="openAuth('signup')">Sign up</button>
+        <button id="navUser" class="btn-user"></button> </div>
+
+    <div id="authModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeAuth()">×</span>
+            
+            <div id="signupForm">
+                <h2 style="color:#4e448d;">فتح حساب تلميذ</h2>
+                <input type="text" id="regName" placeholder="الاسم">
+                <input type="text" id="regSurname" placeholder="اللقب">
+                <input type="text" id="regDept" placeholder="القسم">
+                <input type="tel" id="regPhone" placeholder="رقم الهاتف" maxlength="10">
+                <button class="action-btn" onclick="startSecurity()">متابعة</button>
+            </div>
+
+            <div id="verifyStep" style="display:none;">
+                <h2 style="color:#4e448d;">تأكيد الهوية</h2>
+                <p style="font-size:12px;">أدخل الرمز العشوائي الظاهر في الإشعار</p>
+                <div class="code-inputs">
+                    <input type="text" maxlength="1" oninput="moveNext(this, 'c2')" id="c1">
+                    <input type="text" maxlength="1" oninput="moveNext(this, 'c3')" id="c2">
+                    <input type="text" maxlength="1" oninput="moveNext(this, 'c4')" id="c3">
+                    <input type="text" maxlength="1" oninput="confirmCode(this)" id="c4">
+                </div>
+                <button id="resendBtn" class="action-btn" style="background:#999;" disabled>
+                    إعادة إرسال (<span id="timer">30</span>ث)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // تعريف قاعدة البيانات
+const db = firebase.firestore();
+
+var uiConfig = {
+    callbacks: {
+        signInSuccessWithAuthResult: function(authResult, redirectUrl) {
+            // إخفاء أزرار التسجيل وإظهار نموذج البيانات الإضافية
+            document.getElementById('firebaseui-auth-container').style.display = 'none';
+            document.getElementById('additional-info').style.display = 'block';
+            
+            // حفظ الـ UID الخاص بالتلميذ لاستخدامه في الحفظ
+            window.userUID = authResult.user.uid;
+            window.userEmail = authResult.user.email;
+            
+            return false; // لا تقم بالتحويل التلقائي الآن
+        },
+    },
+    // ... باقي إعداداتك السابقة
+};
+
+// وظيفة الحفظ في Firestore
+function saveStudentInfo() {
+    const lastName = document.getElementById('last-name').value;
+    const section = document.getElementById('school-section').value;
+
+    if(lastName && section) {
+        db.collection("students").doc(window.userUID).set({
+            email: window.userEmail,
+            last_name: lastName,
+            section: section,
+            join_date: firebase.firestore.FieldValue.serverTimestamp()
+        })
+        .then(() => {
+            alert("تم تسجيلك بنجاح!");
+            window.location.href = "https://hachimathclub.blogspot.com";
+        });
+    } else {
+        alert("يرجى ملء جميع الخانات");
+    }
+}
+        let currentCode = "";
+        let countdown;
+        const modal = document.getElementById('authModal');
+
+        // عند تحميل الصفحة، نتحقق هل يوجد مستخدم مسجل مسبقاً؟
+        window.onload = function() {
+            const savedUser = localStorage.getItem('hachi_logged_user');
+            if (savedUser) {
+                updateUI(JSON.parse(savedUser));
+            }
+
+            // منع الحروف في حقل الهاتف
+            document.getElementById('regPhone').addEventListener('input', function() {
+                this.value = this.value.replace(/[^0-9]/g, '');
+            });
+        };
+
+        function openAuth(type) {
+            modal.style.display = 'block';
+            document.getElementById('signupForm').style.display = 'block';
+            document.getElementById('verifyStep').style.display = 'none';
+        }
+
+        function closeAuth() { modal.style.display = 'none'; }
+
+        function startSecurity() {
+            const name = document.getElementById('regName').value;
+            const phone = document.getElementById('regPhone').value;
+
+            if(name && phone.length === 10) {
+                currentCode = Math.floor(1000 + Math.random() * 9000).toString();
+                document.getElementById('generatedCode').innerText = currentCode;
+                document.getElementById('toast').classList.add('show');
+                setTimeout(() => document.getElementById('toast').classList.remove('show'), 5000);
+
+                document.getElementById('signupForm').style.display = 'none';
+                document.getElementById('verifyStep').style.display = 'block';
+                startTimer();
+            } else {
+                alert("يرجى إكمال البيانات بشكل صحيح");
+            }
+        }
+
+        function startTimer() {
+            let timeLeft = 30;
+            const btn = document.getElementById('resendBtn');
+            const timerSpan = document.getElementById('timer');
+            clearInterval(countdown);
+            countdown = setInterval(() => {
+                timeLeft--;
+                timerSpan.innerText = timeLeft;
+                if(timeLeft <= 0) {
+                    clearInterval(countdown);
+                    btn.disabled = false;
+                    btn.style.background = "#4e448d";
+                    btn.innerText = "إعادة إرسال";
+                }
+            }, 1000);
+        }
+
+        function moveNext(curr, nextId) { if(curr.value.length === 1) document.getElementById(nextId).focus(); }
+
+        function confirmCode(lastInp) {
+            const inputCode = document.getElementById('c1').value + document.getElementById('c2').value + document.getElementById('c3').value + lastInp.value;
+
+            if(inputCode === currentCode) {
+                // تخزين بيانات المستخدم المسجل
+                const user = {
+                    name: document.getElementById('regName').value,
+                    surname: document.getElementById('regSurname').value,
+                    dept: document.getElementById('regDept').value,
+                    phone: document.getElementById('regPhone').value
+                };
+                
+                // حفظ البيانات في المتصفح
+                localStorage.setItem('hachi_logged_user', JSON.stringify(user));
+                
+                alert("تم التسجيل بنجاح!");
+                updateUI(user);
+                closeAuth();
+            } else {
+                alert("الرمز خطأ!");
+            }
+        }
+
+        // دالة لتحديث واجهة الموقع باسم المستخدم الجديد
+        function updateUI(user) {
+            document.getElementById('navLogin').style.display = 'none';
+            document.getElementById('navSignup').style.display = 'none';
+            const userBtn = document.getElementById('navUser');
+            userBtn.style.display = 'block';
+            userBtn.innerText = "أهلاً، " + user.name;
+        }
+    </script>
+</body>
+</html>
